@@ -43,6 +43,7 @@ contain that code, and the issue has no assignee upstream. Patching is the only 
 |---|---|---|
 | `patches/0001-drm-i915-dsi-skip-native-mipi-gpio-on-huawei-matebook-e.patch` | 6.1 … 6.12+ | DMI-matches HUAWEI `DRC-WXX` (the MateBook E 2022 product name — it does **not** contain "MateBook E") and HUAWEI `MateBook E*`, then skips the native MIPI GPIO sequence, keeping the firmware-programmed panel state. Also exposes `i915.dsi_native_gpio_bypass={-1,0,1}` so you can force it on/off or test other machines. |
 | `patches/0002-drm-i915-dsb-do-not-use-dsb-for-dsi-outputs.patch` | 6.12+ only | Makes `intel_dsb_prepare()` bail out for CRTCs driven by a DSI output, so plane/color updates fall back to MMIO. No effect on 6.1/6.6 builds, where the DSB path does not exist. |
+| `patches/0011-drm-i915-dsi-send-frame-update-after-legacy-cursor-update.patch` | 6.12+ | In DSI command mode the panel latches a frame only when it receives an `DSI_FRAME_UPDATE_REQUEST`. The atomic commit path sends one from `intel_pipe_update_end()`, but the legacy cursor fast path (`intel_legacy_cursor_update()`) programs the plane directly and never reaches that function, so a pure cursor move is never latched: the pointer visibly stutters until some unrelated commit happens to send the request. This patch sends `icl_dsi_frame_update()` from the fast path and logs `mode_flags` once. Fixes the laggy/stuttering pointer on the dual-link DSI panel. |
 
 **Measured on the target machine: patch 2 is not required.** Booting the *stock* kernel
 with `i915.enable_dsb=0` (no disk writes) leaves the tearing exactly as it was, so on this
@@ -56,6 +57,20 @@ Known trade-offs (documented upstream by Jani Nikula and Amer):
 * Skipping the GPIOs relies on the firmware having powered the panel. **Waking from
   suspend may leave the screen dark.** If that is unacceptable, do not use this kernel.
 * Disabling DSB for DSI costs a little CPU in the commit path. Nothing else.
+
+Patch 11 is unconditional and side-effect free: it only fires for `DISPLAY_VER >= 11 &&
+INTEL_OUTPUT_DSI`, and `icl_dsi_frame_update()` is already a no-op on video-mode panels
+(where `mode_flags` has no `TE0`/`TE1`). On a normal desktop it does nothing. Verify it ran
+after the first pointer move:
+
+```
+dmesg | grep 'DSI legacy cursor fastpath'
+# [CRTC:..:dsi-1] DSI legacy cursor fastpath: sending frame update (mode_flags=0x18)
+```
+
+`mode_flags=0x18` is `TE0|TE1` (dual-link, command mode) — exactly the case where a
+cursor-only update would otherwise never be latched. This is the same fix that made the
+pointer responsive on the Deepin 25.3 kernel; it is not in upstream `drm-intel-next` yet.
 
 ### 3.2 ChromiumOS subsystems the FydeOS userspace needs
 

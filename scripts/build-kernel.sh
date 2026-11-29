@@ -100,6 +100,8 @@ grep -q 'DMI_PRODUCT_NAME, "DRC-WXX"' "$SRC/drivers/gpu/drm/i915/display/intel_d
 	|| fail "patch 0001 DMI table is missing DRC-WXX (MateBook E 2022 product name)"
 grep -q 'DSB not used for DSI' "$SRC/drivers/gpu/drm/i915/display/intel_dsb.c" \
 	|| fail "patch 0002 not applied"
+grep -q 'DSI legacy cursor fastpath' "$SRC/drivers/gpu/drm/i915/display/intel_cursor.c" \
+	|| fail "0011: DSI frame update after legacy cursor update is missing"
 # ARC runs netd in the container's own network namespace; if xt_quota2 keeps a
 # single global counter list, /proc/net/xt_quota/globalAlert is only created in
 # init_net, bandwidthSetGlobalAlert() fails with ENOENT and system_server kills
