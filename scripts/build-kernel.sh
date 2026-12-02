@@ -102,6 +102,16 @@ grep -q 'DSB not used for DSI' "$SRC/drivers/gpu/drm/i915/display/intel_dsb.c" \
 	|| fail "patch 0002 not applied"
 grep -q 'DSI legacy cursor fastpath' "$SRC/drivers/gpu/drm/i915/display/intel_cursor.c" \
 	|| fail "0011: DSI frame update after legacy cursor update is missing"
+grep -q 'dsi_native_gpio_resume' "$SRC/drivers/gpu/drm/i915/display/intel_dsi_vbt.c" \
+	|| fail "0012 not applied"
+grep -q 'intel_dsi_vbt_force_native_gpio' "$SRC/drivers/gpu/drm/i915/display/intel_dsi_vbt.h" \
+	|| fail "0012 lost the header declaration"
+grep -q 'encoder->suspend = gen11_dsi_suspend;' "$SRC/drivers/gpu/drm/i915/display/icl_dsi.c" \
+	|| fail "0012 lost the DSI suspend hook"
+grep -q 'intel_dsi_vbt_force_native_gpio(true);' "$SRC/drivers/gpu/drm/i915/display/icl_dsi.c" \
+	|| fail "0012 lost the resume replay"
+grep -q 'DSI resume: replaying native MIPI GPIO' "$SRC/drivers/gpu/drm/i915/display/icl_dsi.c" \
+	|| fail "0012 lost its resume diagnostic"
 # ARC runs netd in the container's own network namespace; if xt_quota2 keeps a
 # single global counter list, /proc/net/xt_quota/globalAlert is only created in
 # init_net, bandwidthSetGlobalAlert() fails with ENOENT and system_server kills
